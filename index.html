@@ -36,7 +36,10 @@ input:focus,select:focus{outline:2px solid var(--brand);border-color:transparent
 .opt:last-child{border:0}.opt:hover,.opt.act{background:var(--bg)}
 .opt .c{font:700 11px ui-monospace,Menlo,monospace;color:var(--brand-d);background:#e0f2fe;border-radius:6px;padding:2px 6px;white-space:nowrap}
 @media(prefers-color-scheme:dark){.opt .c{background:#0c4a6e;color:#bae6fd}}
-.opt .p{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.opt{flex-wrap:wrap}.opt .p{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.tag{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+.tag.lm{background:#e0f2fe;color:#075985}.tag.ag{background:#dcfce7;color:#166534}.tag.mt{background:#fef3c7;color:#92400e}.tag.rc{background:#ffe4e6;color:#9f1239}.tag.fb{background:#ede9fe;color:#5b21b6}
+@media(prefers-color-scheme:dark){.tag{background:#1e1b4b;color:#c7d2fe}.tag.lm{background:#0c4a6e;color:#bae6fd}.tag.ag{background:#14532d;color:#bbf7d0}.tag.mt{background:#78350f;color:#fde68a}.tag.rc{background:#881337;color:#fecdd3}.tag.fb{background:#4c1d95;color:#ddd6fe}}
 .sel{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);font-size:13px}
 .prices{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);margin-top:4px}.prices b{color:var(--ink)}
 .row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -194,6 +197,18 @@ const store = { get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } c
 const pref = { get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 let session = store.get("alumax_envios_session");   // {token, username}
+const CATS = { 'LM-': ['Lista Mayorista','lm'], 'AG-': ['AGROFER','ag'], 'MT-': ['MAITEC','mt'], 'RC-': ['Rayos de café','rc'] };
+const NAMEK = { 'Lista Mayorista':'lm', 'AGROFER':'ag', 'MAITEC':'mt', 'Rayos de café':'rc', 'Fabriempaques':'fb' };
+const CAT_PROPIOS = ['Lista Mayorista','AGROFER','MAITEC','Rayos de café','Fabriempaques'];
+const catLabel = (n) => n === 'Sin catálogo' ? n : (CAT_PROPIOS.includes(n) ? 'Catálogo ' + n : 'Catálogo de ' + n);
+function catOf(p) {
+  const code = String(p.code || '').toUpperCase(); let n = p.src || '', k = '';
+  for (const x in CATS) if (code.startsWith(x)) { if (!n) n = CATS[x][0]; k = CATS[x][1]; }
+  if (!n || n === 'Inventario propio') n = 'Sin catálogo';
+  if (!k) k = NAMEK[n] || '';
+  return { n, k };
+}
+const tag = (p) => { const c = catOf(p); return `<span class="tag ${c.k}">${esc(catLabel(c.n))}</span>`; };
 let catalogo = [];                                    // [{code,name,buy,sell}]
 let items = [];
 let tipo = "ENTRADA (RECEPCIÓN)";
@@ -251,10 +266,10 @@ let act = -1, resultados = [];
 function buscar() {
   const q = norm($("buscar").value).split(/\s+/).filter(Boolean);
   if (!q.length) { resultados = catalogo.slice(0, 40); }
-  else resultados = catalogo.filter((p) => { const h = norm(p.code + " " + p.name); return q.every((t) => h.includes(t)); });
+  else resultados = catalogo.filter((p) => { const h = norm(p.code + " " + p.name + " " + catLabel(catOf(p).n)); return q.every((t) => h.includes(t)); });
   const total = resultados.length; const vis = resultados.slice(0, 40); resultados = vis; act = vis.length ? 0 : -1;
   const L = $("lista");
-  L.innerHTML = vis.map((p, i) => `<div class="opt ${i === 0 ? "act" : ""}" data-i="${i}"><span class="c">${esc(p.code)}</span><span>${esc(p.name)}</span><span class="p">${money(p.sell)}</span></div>`).join("")
+  L.innerHTML = vis.map((p, i) => `<div class="opt ${i === 0 ? "act" : ""}" data-i="${i}"><span class="c">${esc(p.code)}</span><span>${esc(p.name)}</span>${tag(p)}<span class="p">${money(p.sell)}</span></div>`).join("")
     + (total > 40 ? `<div class="opt" style="color:var(--mut);cursor:default">…y ${total - 40} más. Sigue escribiendo para filtrar.</div>` : "")
     + (!total ? `<div class="opt" style="color:var(--mut);cursor:default">Sin resultados</div>` : "");
   L.classList.remove("hidden");
@@ -262,7 +277,7 @@ function buscar() {
 function elegir(p) {
   seleccion = p; $("lista").classList.add("hidden"); $("buscar").value = "";
   const s = $("sel"); s.classList.remove("hidden");
-  s.innerHTML = `<b class="mono" style="color:var(--brand-d)">${esc(p.code)}</b> · ${esc(p.name)}<div class="prices"><span>Compra: <b>${money(p.buy)}</b></span><span>Venta +IVA: <b>${money(p.sell)}</b></span></div>`;
+  s.innerHTML = `<b class="mono" style="color:var(--brand-d)">${esc(p.code)}</b> · ${esc(p.name)} ${tag(p)}<div class="prices"><span>Compra: <b>${money(p.buy)}</b></span><span>Venta +IVA: <b>${money(p.sell)}</b></span></div>`;
   $("cant").focus(); $("cant").select();
 }
 $("buscar").addEventListener("input", buscar);
@@ -286,7 +301,7 @@ $("btnAdd").onclick = () => {
   const qty = parseFloat($("cant").value);
   if (!p || !p.code || !p.name) return toast("Elige un producto de la lista (o completa código y descripción).");
   if (!(qty > 0)) return toast("Escribe una cantidad mayor que 0.");
-  items.push({ code: p.code, name: p.name, buy: Number(p.buy) || 0, sell: Number(p.sell) || 0, unit: $("unidad").value, qty, obs: $("obs").value.trim() });
+  items.push({ code: p.code, name: p.name, cat: catOf(p).n, buy: Number(p.buy) || 0, sell: Number(p.sell) || 0, unit: $("unidad").value, qty, obs: $("obs").value.trim() });
   $("obs").value = ""; $("cant").value = 1; seleccion = null; $("sel").classList.add("hidden"); if (manual) ["mCode", "mName", "mBuy", "mSell"].forEach((i) => $(i).value = "");
   render(); toast("Agregado ✓");
 };
@@ -295,7 +310,7 @@ function totales() { return items.reduce((a, p) => ({ q: a.q + p.qty, b: a.b + p
 function render() {
   const sg = tipo.startsWith("ENTRADA") ? "+" : "−";
   $("badge").textContent = items.length + (items.length === 1 ? " ítem" : " ítems");
-  $("items").innerHTML = items.length ? items.map((p, i) => `<div class="row"><div><div class="t"><span class="mono" style="font-size:12px;color:var(--brand-d)">${esc(p.code)}</span> ${esc(p.name)}</div>
+  $("items").innerHTML = items.length ? items.map((p, i) => `<div class="row"><div><div class="t"><span class="mono" style="font-size:12px;color:var(--brand-d)">${esc(p.code)}</span> ${esc(p.name)} ${p.cat ? `<span class="tag ${NAMEK[p.cat] || ""}">${esc(catLabel(p.cat))}</span>` : ""}</div>
     <div class="m">${esc(p.unit)} · compra ${money(p.buy)} · venta ${money(p.sell)}${p.obs ? " · " + esc(p.obs) : ""}</div></div>
     <div style="display:flex;gap:8px;align-items:flex-start"><span class="qty">${sg}${p.qty}</span><button class="x" data-i="${i}" title="Quitar">🗑</button></div></div>`).join("") : `<div class="empty">Aún no has agregado artículos.</div>`;
   const t = totales();
@@ -336,7 +351,7 @@ $("btnPdf").onclick = async () => {
     $("p-folio").textContent = folio; $("p-fecha").textContent = `${d}/${m}/${y}`; $("p-operador").textContent = $("operador").value.trim();
     const tp = $("p-tipo"); tp.textContent = tipo.startsWith("ENTRADA") ? "✓ " + tipo : "▲ " + tipo; tp.style.background = tipo.startsWith("ENTRADA") ? "#059669" : "#0284c7";
     const sg = tipo.startsWith("ENTRADA") ? "+" : "−";
-    $("p-body").innerHTML = items.map((p, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"}"><td class="m" style="font-weight:800;color:#075985">${esc(p.code)}</td><td style="font-weight:600">${esc(p.name)}</td><td class="c">${esc(p.unit)}</td>
+    $("p-body").innerHTML = items.map((p, i) => `<tr style="background:${i % 2 ? "#f8fafc" : "#fff"}"><td class="m" style="font-weight:800;color:#075985">${esc(p.code)}</td><td style="font-weight:600">${esc(p.name)}${p.cat ? `<div style="font-weight:500;font-size:9.5px;color:#64748b">${esc(catLabel(p.cat))}</div>` : ""}</td><td class="c">${esc(p.unit)}</td>
       <td class="r m" style="font-weight:800">${sg}${p.qty}</td><td class="r m">${money(p.buy)}</td><td class="r m">${money(p.sell)}</td><td class="r m">${money(p.qty * p.buy)}</td><td class="r m">${money(p.qty * p.sell)}</td><td style="color:#64748b">${esc(p.obs) || "-"}</td></tr>`).join("");
     const t = totales(); $("p-qty").textContent = sg + t.q; $("p-tbuy").textContent = money(t.b); $("p-tsell").textContent = money(t.s);
     const fi = $("p-firma"), nf = $("p-nofirma");
